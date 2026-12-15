@@ -204,6 +204,26 @@ function renderPage(post) {
             </div>
         </div>
     </header>
+    <script>
+    // 헤더 자리(--header-h)를 잡고, 스크롤하면 헤더 축소. 페인트 전에 돌도록 헤더 바로 뒤에 둔다
+    (function () {
+        var header = document.getElementById('header'), root = document.documentElement;
+        var scrolled = false, ticking = false;
+        function fit() { if (!scrolled) root.style.setProperty('--header-h', header.offsetHeight + 'px'); }
+        fit();
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(header);
+        window.addEventListener('scroll', function () {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(function () {
+                ticking = false;
+                var y = window.scrollY;
+                if (!scrolled && y > 120) { scrolled = true; header.classList.add('scrolled'); }
+                else if (scrolled && y < 30) { scrolled = false; header.classList.remove('scrolled'); }
+            });
+        }, { passive: true });
+    })();
+    </script>
 
     <main class="post-container">
         <article class="post-article">
@@ -225,7 +245,7 @@ ${body}
                 <div>
                     <strong>노정원 (njwon)</strong>
                     <p>수원정보과학고등학교에 재학 중인 네트워크·정보보안·백엔드·인프라 개발자.
-                    <a href="/" rel="author">포트폴리오 보기</a> · <a href="https://github.com/njwon" rel="me noopener" target="_blank">GitHub</a> · <a href="https://velog.io/@njw" rel="me noopener" target="_blank">Velog</a></p>
+                    <a href="/" rel="author">포트폴리오 보기</a> · <a href="https://github.com/njwon" rel="me noopener" target="_blank">GitHub</a></p>
                 </div>
             </aside>
         </article>
@@ -237,14 +257,6 @@ ${body}
 
     <script>
     document.querySelectorAll('.copy-year').forEach(function (el) { el.textContent = new Date().getFullYear(); });
-    (function () {
-        var header = document.getElementById('header');
-        var scrolled = false;
-        window.addEventListener('scroll', function () {
-            if (!scrolled && window.scrollY > 120) { scrolled = true; header.classList.add('scrolled'); }
-            else if (scrolled && window.scrollY < 30) { scrolled = false; header.classList.remove('scrolled'); }
-        });
-    })();
     </script>
 </body>
 
@@ -371,7 +383,14 @@ ${posts.slice(0, 5).map((p, i) => `        <a class="post-card post-card-link" h
             </div>
         </a>`).join('\n')}
         <!-- STATIC-CARDS:END -->`;
+  // 목록 데이터도 심어둔다: 워커 API 는 콜드 스타트 때 10초 넘게 걸려 필터·페이지네이션이 늦게 떴음
+  const listData = posts.map(({ id, title, slug, short_description, thumbnail, tags, display_date, series_name }) =>
+    ({ id, title, slug, short_description, thumbnail, tags, display_date, series_name }));
+  const dataTag = `<!-- POSTS-DATA:START -->
+    <script id="postsData" type="application/json">${JSON.stringify(listData).replace(/</g, '\\u003c')}</script>
+    <!-- POSTS-DATA:END -->`;
   await writeFile(indexPath, index
+    .replace(/<!-- POSTS-DATA:START -->[\s\S]*?<!-- POSTS-DATA:END -->/, () => dataTag)
     .replace(/<!-- STATIC-POSTS:START -->[\s\S]*?<!-- STATIC-POSTS:END -->/, links)
     .replace(/<!-- STATIC-CARDS:START -->[\s\S]*?<!-- STATIC-CARDS:END -->/, cards));
 

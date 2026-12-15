@@ -52,14 +52,20 @@ a {
 }
 
 /* ─── 헤더 ───────────────────────────────────────────── */
+/* fixed + 본문 위쪽 여백(--header-h)으로 자리를 잡아둔다. sticky 였을 때는 스크롤로 헤더가 줄어들면
+   문서 흐름이 바뀌어 긴 글 전체를 매번 다시 배치했고, 그게 헤더가 사라질 때 버벅이던 원인이었다 */
+body { padding-top: var(--header-h, 0px); }
+
 .header {
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 100;
     background-color: #2c2b29;
     border-bottom: 1px solid #444;
     padding: 16px 20px;
-    transition: background-color 0.3s, box-shadow 0.3s, padding 0.3s;
+    transition: background-color 0.3s, box-shadow 0.3s;
 }
 
 .header.scrolled {
@@ -81,8 +87,6 @@ a {
 .header-info {
     overflow: hidden;
     max-width: 400px;
-    transition: max-width 0.3s, opacity 0.3s, margin 0.3s;
-    opacity: 1;
     flex-shrink: 1;
 }
 
@@ -597,12 +601,6 @@ a {
         max-width: none;
     }
 
-    .header.scrolled .header-info {
-        max-width: 0;
-        max-height: 0;
-        opacity: 0;
-        margin: 0;
-    }
 
     .filter-wrap,
     .posts-container,

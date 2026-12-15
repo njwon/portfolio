@@ -34,6 +34,26 @@
             </div>
         </div>
     </header>
+    <script>
+    // 헤더 자리(--header-h)를 잡고, 스크롤하면 헤더 축소. 페인트 전에 돌도록 헤더 바로 뒤에 둔다
+    (function () {
+        var header = document.getElementById('header'), root = document.documentElement;
+        var scrolled = false, ticking = false;
+        function fit() { if (!scrolled) root.style.setProperty('--header-h', header.offsetHeight + 'px'); }
+        fit();
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(header);
+        window.addEventListener('scroll', function () {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(function () {
+                ticking = false;
+                var y = window.scrollY;
+                if (!scrolled && y > 120) { scrolled = true; header.classList.add('scrolled'); }
+                else if (scrolled && y < 30) { scrolled = false; header.classList.remove('scrolled'); }
+            });
+        }, { passive: true });
+    })();
+    </script>
 
     <main class="post-container" id="postContainer">
         <div class="loading" id="loading">Loading...</div>

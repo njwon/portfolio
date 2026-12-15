@@ -15,28 +15,10 @@ let currentPage = 1;
 // ─── 현재 페이지 판별 ───────────────────────────────────────
 const isPostPage = window.location.pathname.includes('/view');
 
-// 스크롤 시 헤더 축소 (히스테리시스로 깜빡임 방지)
-function initScrollHeader() {
-  const header = document.getElementById('header');
-  if (!header) return;
-  let isScrolled = false;
-  window.addEventListener('scroll', () => {
-    if (!isScrolled && window.scrollY > 120) {
-      isScrolled = true;
-      header.classList.add('scrolled');
-    } else if (isScrolled && window.scrollY < 30) {
-      isScrolled = false;
-      header.classList.remove('scrolled');
-    }
-  });
-}
-
 if (isPostPage) {
   loadPost();
-  initScrollHeader();
 } else {
   initList();
-  initScrollHeader();
 }
 
 // ─── 목록 페이지 초기화 ─────────────────────────────────────
@@ -45,8 +27,9 @@ async function initList() {
   const loading = document.getElementById('loading');
 
   try {
-    const res = await fetch(`${API_BASE}/api/posts`);
-    allPosts = await res.json();
+    // 빌드 때 페이지에 심어둔 목록을 먼저 쓰고, 없을 때만 API 로 (API 는 콜드 스타트 때 매우 느림)
+    const inline = document.getElementById('postsData');
+    allPosts = inline ? JSON.parse(inline.textContent) : await (await fetch(`${API_BASE}/api/posts`)).json();
     loading.style.display = 'none';
 
     if (!allPosts || allPosts.length === 0) {

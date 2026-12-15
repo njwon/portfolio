@@ -71,6 +71,26 @@ pre code.hljs{display:block;overflow-x:auto;padding:1em}code.hljs{padding:3px 5p
             </div>
         </div>
     </header>
+    <script>
+    // 헤더 자리(--header-h)를 잡고, 스크롤하면 헤더 축소. 페인트 전에 돌도록 헤더 바로 뒤에 둔다
+    (function () {
+        var header = document.getElementById('header'), root = document.documentElement;
+        var scrolled = false, ticking = false;
+        function fit() { if (!scrolled) root.style.setProperty('--header-h', header.offsetHeight + 'px'); }
+        fit();
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(header);
+        window.addEventListener('scroll', function () {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(function () {
+                ticking = false;
+                var y = window.scrollY;
+                if (!scrolled && y > 120) { scrolled = true; header.classList.add('scrolled'); }
+                else if (scrolled && y < 30) { scrolled = false; header.classList.remove('scrolled'); }
+            });
+        }, { passive: true });
+    })();
+    </script>
 
     <main class="post-container">
         <article class="post-article">
@@ -126,7 +146,7 @@ pre code.hljs{display:block;overflow-x:auto;padding:1em}code.hljs{padding:3px 5p
                 <div>
                     <strong>노정원 (njwon)</strong>
                     <p>수원정보과학고등학교에 재학 중인 네트워크·정보보안·백엔드·인프라 개발자.
-                    <a href="/" rel="author">포트폴리오 보기</a> · <a href="https://github.com/njwon" rel="me noopener" target="_blank">GitHub</a> · <a href="https://velog.io/@njw" rel="me noopener" target="_blank">Velog</a></p>
+                    <a href="/" rel="author">포트폴리오 보기</a> · <a href="https://github.com/njwon" rel="me noopener" target="_blank">GitHub</a></p>
                 </div>
             </aside>
         </article>
@@ -138,14 +158,6 @@ pre code.hljs{display:block;overflow-x:auto;padding:1em}code.hljs{padding:3px 5p
 
     <script>
     document.querySelectorAll('.copy-year').forEach(function (el) { el.textContent = new Date().getFullYear(); });
-    (function () {
-        var header = document.getElementById('header');
-        var scrolled = false;
-        window.addEventListener('scroll', function () {
-            if (!scrolled && window.scrollY > 120) { scrolled = true; header.classList.add('scrolled'); }
-            else if (scrolled && window.scrollY < 30) { scrolled = false; header.classList.remove('scrolled'); }
-        });
-    })();
     </script>
 </body>
 
