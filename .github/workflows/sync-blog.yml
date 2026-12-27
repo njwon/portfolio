@@ -14,18 +14,6 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Velog → D1 동기화
-        run: |
-          STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" \
-            -X POST "${{ secrets.WORKER_URL }}/api/sync" \
-            -H "Authorization: Bearer ${{ secrets.SYNC_SECRET }}" \
-            -H "Content-Type: application/json")
-          cat /tmp/response.json
-          if [ "$STATUS" != "200" ]; then
-            echo "동기화 실패: HTTP $STATUS"
-            exit 1
-          fi
-
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0    # sitemap-pages.xml 의 lastmod 를 git 이력에서 뽑기 위해 전체 이력 필요
@@ -34,7 +22,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: 블로그 정적 페이지 · RSS · 사이트맵 빌드
+      - name: Velog 글로 정적 페이지 · RSS · 사이트맵 빌드
         run: |
           cd scripts
           npm install --no-audit --no-fund

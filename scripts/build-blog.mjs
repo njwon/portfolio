@@ -1,7 +1,7 @@
 /**
  * 블로그 정적 페이지 빌드
  *
- * Worker API(D1)에서 글을 받아 blog/posts/<slug>/index.html 로 미리 렌더링하고
+ * Velog 에서 글을 받아 blog/posts/<slug>/index.html 로 미리 렌더링하고
  * blog/sitemap.xml, blog/rss.xml 을 생성한다.
  * 루트 sitemap-pages.xml(홈·프로젝트 페이지)도 git 최종 수정일 기준으로 함께 갱신한다.
  * 검색엔진이 JS 없이도 글 본문·메타를 읽을 수 있게 하기 위한 용도.
@@ -16,10 +16,65 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const API_BASE = 'https://blog-api.njwon19.workers.dev';
+const VELOG_API  = 'https://v3.velog.io/graphql';
+const VELOG_USER = 'njw';
 const SITE     = 'https://njw.kro.kr';
 const ROOT     = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT      = join(ROOT, 'blog', 'posts');
+
+// Velog 에서 글을 바로 읽는다. 전에는 Cloudflare Worker(D1)를 거쳤는데, Velog 가 v2 API 를 없앤 뒤(410)
+// Worker 가 오류를 '글 0개 동기화 완료'로 넘겨 멈춘 걸 알 수 없었음 → 못 읽으면 던져서 워크플로가 실패로 보이게 한다
+async function velog(query, input) {
+  const res = await fetch(VELOG_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables: { input } }),
+  });
+  if (!res.ok) throw new Error(`Velog HTTP ${res.status}`);
+  const json = await res.json();
+  if (json.errors?.length || !json.data) throw new Error(`Velog: ${json.errors?.[0]?.message || '응답에 data 가 없음'}`);
+  return json.data;
+}
+
+async function fetchPosts() {
+  const LIMIT = 50;
+  const slugs = new Set();
+  for (let cursor; ;) {
+    const { posts } = await velog(
+      'query Posts($input: GetPostsInput!) { posts(input: $input) { id url_slug } }',
+      { username: VELOG_USER, limit: LIMIT, ...(cursor && { cursor }) },
+    );
+    const before = slugs.size;
+    for (const p of posts || []) slugs.add(p.url_slug);
+    if (!posts || posts.length < LIMIT || slugs.size === before) break;
+    cursor = posts[posts.length - 1].id;
+  }
+  if (!slugs.size) throw new Error('Velog 글 목록이 비어 있음');   // 빈 목록으로 기존 글을 지우지 않게
+
+  const out = [];
+  for (const url_slug of slugs) {
+    const { post } = await velog(
+      `query Post($input: ReadPostInput!) {
+        post(input: $input) { id title url_slug body short_description thumbnail tags released_at series { name } }
+      }`,
+      { username: VELOG_USER, url_slug },
+    );
+    if (!post) throw new Error(`Velog 글을 못 읽음: ${url_slug}`);
+    out.push({
+      id: post.id,
+      title: post.title,
+      slug: post.url_slug,
+      body: post.body,
+      short_description: post.short_description || '',
+      thumbnail: post.thumbnail || null,
+      tags: post.tags || [],
+      series_name: post.series?.name || null,
+      display_date: post.released_at,
+      original_date: post.released_at,
+    });
+  }
+  return out;
+}
 
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -337,15 +392,7 @@ ${items}
 }
 
 async function main() {
-  const list = await (await fetch(`${API_BASE}/api/posts`)).json();
-  if (!Array.isArray(list)) throw new Error('posts API 응답이 배열이 아님: ' + JSON.stringify(list).slice(0, 200));
-
-  const posts = [];
-  for (const p of list) {
-    const detail = await (await fetch(`${API_BASE}/api/posts/${encSlug(p.slug)}`)).json();
-    if (detail.error) { console.warn('skip', p.slug, detail.error); continue; }
-    posts.push(detail);
-  }
+  const posts = await fetchPosts();
   posts.sort((a, b) => new Date(b.display_date) - new Date(a.display_date));
   await loadImageDims();
   await loadVendorCss();
